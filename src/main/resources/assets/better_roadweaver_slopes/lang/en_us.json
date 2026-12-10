@@ -1,0 +1,20 @@
+{
+  "config.better_roadweaver_slopes.tab": "Path Fill Type",
+  "config.better_roadweaver_slopes.disclaimer": "These options are added by Better RoadWeaver Slopes",
+  "config.better_roadweaver_slopes.applies": "Saved to better_roadweaver_slopes-common.toml. Used by every world loaded after saving, including the one you are about to create.",
+
+  "config.better_roadweaver_slopes.mode": "Slope Fix",
+  "config.better_roadweaver_slopes.mode.none": "None",
+  "config.better_roadweaver_slopes.mode.none.tooltip": "Change nothing: roads generate exactly as RoadWeaver makes them.",
+  "config.better_roadweaver_slopes.mode.fill": "Fill Below",
+  "config.better_roadweaver_slopes.mode.fill.tooltip": "Build the ground under a road all the way down to the terrain below, instead of a thin shelf.",
+  "config.better_roadweaver_slopes.mode.wide_fill": "Wide Fill",
+  "config.better_roadweaver_slopes.mode.wide_fill.tooltip": "Like Fill Below, but each layer down is one block wider on each side, so roads sit on sloped embankments instead of straight walls (like Create's mechanical roller in Wide Fill mode).",
+
+  "config.better_roadweaver_slopes.disableBridges": "Disable Bridges",
+  "config.better_roadweaver_slopes.disableBridges.tooltip": "Build no bridges or buoys. Roads stop at the shore and pick back up on the far side. Works with any Slope Fix.",
+
+  "config.better_roadweaver_slopes.fill": "Fill Below",
+  "config.better_roadweaver_slopes.fillMaxDepth": "Max Fill Depth",
+  "config.better_roadweaver_slopes.fillMaxDepth.tooltip": "Deepest the ground under a road may be built, in blocks. The fill stops at the natural ground, so it doesn't fill caves under it. With Wide Fill, the embankment also spreads at most this far past the road's edge."
+}

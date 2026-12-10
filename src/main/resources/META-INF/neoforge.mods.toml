@@ -1,0 +1,39 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "GPL-3.0-or-later"
+
+[[mods]]
+modId = "better_roadweaver_slopes"
+version = "${file.jarVersion}"
+displayName = "Better RoadWeaver Slopes"
+authors = "Linc Stoel"
+description = '''
+Fixes RoadWeaver roads on slopes. Fill mode builds the ground under a road all
+the way down to the terrain below, instead of a thin shelf over the air. Can also
+turn off RoadWeaver's bridges. Both are off by default.
+'''
+
+[[mixins]]
+config = "better_roadweaver_slopes.mixins.json"
+
+[[dependencies.better_roadweaver_slopes]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.181,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.better_roadweaver_slopes]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.22)"
+ordering = "NONE"
+side = "BOTH"
+
+# The mixins target RoadWeaver internals, which change between minor versions.
+[[dependencies.better_roadweaver_slopes]]
+modId = "roadweaver"
+type = "required"
+versionRange = "[2.3,2.4)"
+ordering = "AFTER"
+side = "BOTH"

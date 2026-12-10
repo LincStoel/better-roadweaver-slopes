@@ -1,0 +1,20 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.worldtraveler.rwslopes.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "PathFeatureMixin",
+    "RoadChunkPlanCompilerAccessor",
+    "RoadChunkPlanCompilerMixin",
+    "RoadDensityStampMixin",
+    "RoadMixin",
+    "RoadWorldgenPlanCacheMixin"
+  ],
+  "client": [
+    "client.ConfigScreenFactoryMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
