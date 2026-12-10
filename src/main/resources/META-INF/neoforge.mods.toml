@@ -10,7 +10,7 @@ authors = "Linc Stoel"
 description = '''
 Fixes RoadWeaver roads on slopes. Fill mode builds the ground under a road all
 the way down to the terrain below, instead of a thin shelf over the air. Can also
-turn off RoadWeaver's bridges. Both are off by default.
+turn off RoadWeaver's bridges. Wide fill is on by default; bridges stay on.
 '''
 
 [[mixins]]

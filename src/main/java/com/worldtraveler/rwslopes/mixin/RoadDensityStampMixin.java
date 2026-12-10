@@ -32,6 +32,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * <p>Both modes stop at the natural ground ({@code RoadWorldgenPlanCacheMixin} samples it
  * per chunk). Below it they add nothing, so caves under the ground are not filled by
  * this addon. RoadWeaver's own fill (a few blocks under the road) is left as it is.
+ *
+ * <p>With {@code cliffOverWater} (WIDE_FILL), the embankment's sloped sides are left out
+ * of columns with water or lava on the ground, so it ends in a straight cliff at the
+ * shore instead of a shelf hanging over the water. Columns under the road itself
+ * (where the embankment's top is the road) are still filled.
  */
 @Mixin(value = RoadDensityStamp.class, remap = false)
 public abstract class RoadDensityStampMixin implements FillStamp {
@@ -58,9 +63,13 @@ public abstract class RoadDensityStampMixin implements FillStamp {
     /** Natural ground per column; null if not sampled (fill then goes to fillMaxDepth). */
     @Unique
     private int[] rwslopes$surfaceY;
+    /** Columns with fluid on the natural ground; null if not sampled. */
+    @Unique
+    private boolean[] rwslopes$wet;
 
     @Override
-    public void rwslopes$setSurface(int[] surfaceY) {
+    public void rwslopes$setSurface(int[] surfaceY, boolean[] wet) {
+        rwslopes$wet = wet;
         rwslopes$surfaceY = surfaceY;
     }
 
@@ -110,7 +119,8 @@ public abstract class RoadDensityStampMixin implements FillStamp {
             return;
         }
         if (cfg.wideFill()) {
-            rwslopes$wideFill(column, y, cfg.fillMaxDepth(), cir);
+            rwslopes$wideFill(column, y, cfg.fillMaxDepth(), cfg.wideFillMaxSpread(), cfg.cliffOverWater(),
+                    !cfg.cliffOverDrops(), cir);
             return;
         }
         int target = fillTargetY[column];
@@ -124,13 +134,38 @@ public abstract class RoadDensityStampMixin implements FillStamp {
     }
 
     @Unique
-    private void rwslopes$wideFill(int column, int y, int maxDepth, CallbackInfoReturnable<Double> cir) {
+    private void rwslopes$wideFill(int column, int y, int maxDepth, int maxSpread, boolean cliffOverWater,
+                                   boolean roundOverhang, CallbackInfoReturnable<Double> cir) {
         int[] topY = rwslopes$wideTopY;
         if (topY == null) {
             return;
         }
         int top = topY[column];
-        if (top == Integer.MIN_VALUE || y >= top || rwslopes$wideRoadY[column] - 1 - y >= maxDepth) {
+        int road = rwslopes$wideRoadY[column];
+        if (top == Integer.MIN_VALUE || y >= top || road - 1 - y >= maxDepth) {
+            return;
+        }
+        // cliffOverDrops off: the slope is built even where it hangs over a drop (ground
+        // deeper than fillMaxDepth), where it would end in a flat underside, a thin slab
+        // over the void. Round the underside instead: a quarter ellipse, fillMaxDepth deep
+        // under the road, rising to nothing at the spread limit. The top slope meets it
+        // before that, so the overhang tapers to a rounded lip. Columns the ground holds
+        // up are left as they were.
+        int[] surface = rwslopes$surfaceY;
+        if (roundOverhang && surface != null && surface[column] < road - maxDepth) {
+            int k = road - top;
+            if (k > 0) {
+                double radius = Math.min(maxSpread, maxDepth - 1) + 1.0;
+                double f = k / radius;
+                double depth = maxDepth * Math.sqrt(Math.max(0.0, 1.0 - f * f));
+                if (y < road - depth) {
+                    return;
+                }
+            }
+        }
+        // Cliff over water: only the part right under the road (top == road) is kept there.
+        boolean[] wet = rwslopes$wet;
+        if (cliffOverWater && wet != null && wet[column] && top < road) {
             return;
         }
         // Never bury another road: leave the space RoadWeaver carves above a road alone.

@@ -20,7 +20,8 @@ public interface FillStamp {
 
     /**
      * The natural ground per column: the Y just above the highest solid block, with no
-     * road shaping. Fill stops here, so caves under the ground are left alone.
+     * road shaping. Fill stops here, so caves under the ground are left alone. {@code wet}
+     * marks the columns with fluid on that ground.
      */
-    void rwslopes$setSurface(int[] surfaceY);
+    void rwslopes$setSurface(int[] surfaceY, boolean[] wet);
 }

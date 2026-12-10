@@ -95,6 +95,33 @@ fill is as wide as the road, and every layer further down is one block wider on 
   rounded distance in blocks past that segment's edge (`halfWidth = max(1, (width + 1) / 2)`, as
   RoadWeaver computes it). Every Y below `top`, and no more than `fillMaxDepth` below that road, is
   filled at full strength (1.5). So `fillMaxDepth` also caps how far the embankment spreads.
+- **Spread limit** (`fill.wideFillMaxSpread`, default 32, added 2026-12-10). Columns with
+  `k > wideFillMaxSpread` get no embankment, so the slope stops there and its last column is a
+  straight wall down to the ground (or to `fillMaxDepth`). Width and depth are limited separately: with
+  depth 64 and spread 16, the slope runs 16 blocks out and then drops straight down. 0 gives FILL's
+  straight walls.
+- **Cliff over drops** (`fill.cliffOverDrops`, default true, added 2026-12-10). Without it, where the ground falls away faster
+  than the slope (a road along a mountainside, over a ravine) the embankment ended in a thin slab
+  hanging over the drop, cut flat at `fillMaxDepth`. Now, for each column with `k > 0`, the slope is
+  followed outward from that column, along the line from the nearest road point, for
+  `j = k .. lastK` (`lastK = min(wideFillMaxSpread, fillMaxDepth - 1)`). It lands if the natural ground
+  at some `j` is at or above the slope (`ground >= roadY - j`), or if at `j = lastK` the ground is
+  within `fillMaxDepth` (`ground >= roadY - fillMaxDepth`, so the last column's wall reaches it). A
+  column whose slope does not land gets nothing from that road, so the road's edge there drops
+  straight down (to the ground or `fillMaxDepth`), like FILL. Where the slope lands further out, the
+  columns over a gap before that are kept, so it still spans a cave mouth to reach the far ground.
+  Unknown ground (failed sample) counts as landing. Done in `RoadWorldgenPlanCacheMixin`, which
+  recomputes the embankment with a `FillSurface.Area` that samples each chunk the rays reach (up to
+  `lastK + halfWidth` blocks out) through RoadWeaver's `AccurateHeightSampler`; the
+  `RoadChunkPlanCompilerMixin` pass has no level and keeps the slope everywhere.
+- **Rounded overhang** (`cliffOverDrops` off). The slope is built everywhere, so it can hang over a
+  drop. In a column whose natural ground lies deeper than `fillMaxDepth` below its road, the
+  underside is a quarter ellipse instead of a flat cut: the fill keeps only Y at or above
+  `road - fillMaxDepth * sqrt(1 - (k / radius)^2)`, `radius = min(wideFillMaxSpread, fillMaxDepth - 1) + 1`.
+  So it is `fillMaxDepth` deep at the road's edge and the overhang tapers to a rounded lip where the
+  45-degree top meets the curve (about 22 blocks out with the defaults). Columns the ground holds up
+  (ground within `fillMaxDepth`) and columns under the road keep the plain embankment. Done per
+  block in `RoadDensityStampMixin`; `k = roadY - topY`.
 - **Road line.** The same one RoadWeaver stamps: consecutive renderable segment centre points,
   heights from `RoadData.targetY` (via its `targetAt`), bridge segments left out unless RoadWeaver
   stamps them too (its bridges off). The helpers are called through `RoadChunkPlanCompilerAccessor`.
@@ -102,10 +129,16 @@ fill is as wide as the road, and every layer further down is one block wider on 
   two `int[256]` arrays on the chunk's `RoadDensityStamp` (`WideFillStamp`). `isEmpty()` reports false
   when a stamp has an embankment, so chunks next to a road (which RoadWeaver leaves empty) get it too.
 - **Reach.** `RoadWorldgenPlanCache.compile` fetches roads within 32 blocks of the chunk. In
-  WIDE_FILL that margin becomes `max(32, fillMaxDepth + 16)`.
+  WIDE_FILL that margin becomes `max(32, min(fillMaxDepth, wideFillMaxSpread) + 16)`.
 - **Other roads.** No fill above another road's carve target where that road carves, so an embankment
   never buries a road below it.
 - Replaces FILL's straight fill: in WIDE_FILL the FILL branch of `density` is not used.
+- **Cliff over water** (`fill.cliffOverWater`, default true, added 2026-12-10). The ground sample
+  also marks "wet" columns, where `WORLD_SURFACE_WG > OCEAN_FLOOR_WG` (water or lava on the ground).
+  In a wet column, the sloped part of the embankment (`top < roadY`) is not filled, so the
+  embankment ends in a straight cliff at the shore instead of spreading out over the water and,
+  where `fillMaxDepth` stops it above the water, leaving a shelf hanging over it. Columns right under
+  the road (`top == roadY`) are still filled. If the ground could not be sampled, nothing is wet.
 
 ### Stopping at the ground (FILL and WIDE_FILL) — `RoadWorldgenPlanCacheMixin`
 
@@ -135,6 +168,29 @@ block were never cut. The stretch itself was not traced before the mode was drop
 Planning roads at the natural ground height (the old ADHERE mode) was dropped as an option.
 The old paving-time version is in `dev/backups/src-before-redesign-2026-12-09/`.
 
+### Integrated API compatibility — `NoiseBasedChunkGeneratorMixin` (always on)
+
+Added 2026-12-10. Integrated API (required by Integrated Villages and Integrated Stronghold) hooks
+`Beardifier.forStructuresInChunk` at RETURN, the same point RoadWeaver uses to attach the chunk's
+road plan, and returns a new `Beardifier` that keeps only vanilla's pieces and junctions. Its hook
+cancels, so whichever runs first, the road plan is lost. Every road then gets no cut or fill, and FILL
+and WIDE_FILL have nothing to work on. In WT2 this made roads float over gaps (World 23).
+
+The fix wraps the one call site, in `NoiseBasedChunkGenerator.createNoiseChunk`, so it runs after
+every hook. If the returned beardifier has no road plan, it fetches one the way RoadWeaver does
+(overworld only, `RoadWorldgenPlanCache.get`) and attaches it. Without Integrated API it does nothing.
+
+That alone was not enough (dev World 21 still had no road shaping). Both mods also hook
+`Beardifier.compute` at RETURN, and both hooks are cancellable and always set the return value, so
+only the first runs: Integrated API's (priority 100). `IntegratedApiBeardifierMixin` (`@Pseudo`, on
+Integrated API's `EnhancedBeardifierHelper.computeDensity`, which only that hook calls) adds
+`RoadDensityStamp.density` to its result, as RoadWeaver's `addRoadDensity` would. It runs only when
+Integrated API's hook won, so the road is never added twice.
+
+Ruled out on the way: Terralith's `final_density` adds the beardifier a second time inside
+`interpolated`, which smears road shaping a little. Dev World 20 (Default + Terralith, WIDE_FILL) shows
+it doesn't cause gaps: the smeared copy can lower density by at most about 0.46, and the fill adds 1.5.
+
 ### Disable bridges — `RoadMixin` (independent of `mode`)
 
 Added 2026-12-09. Bridges, their ramps and piers, buoys (`useBuoysInstead`, `useBuoysWhenSkipped`)
@@ -161,9 +217,12 @@ RoadWeaver's config screen. Read at world load. Changes affect only newly planne
 
 | Key | Type | Default |
 |---|---|---|
-| `mode` | `NONE` / `FILL` / `WIDE_FILL` | `NONE` |
+| `mode` | `NONE` / `FILL` / `WIDE_FILL` | `WIDE_FILL` |
 | `disableBridges` | boolean | false |
-| `fill.fillMaxDepth` | int, 1..256 | 64 |
+| `fill.fillMaxDepth` | int, 1..256 | 32 |
+| `fill.cliffOverWater` | boolean (WIDE_FILL only) | true |
+| `fill.wideFillMaxSpread` | int, 0..256 (WIDE_FILL only) | 32 |
+| `fill.cliffOverDrops` | boolean (WIDE_FILL only) | true |
 
 ## 5. Testing
 
@@ -179,6 +238,9 @@ rewritten.
      under the road.
    - In WIDE_FILL mode: a 45° embankment under the road, widening by one block per layer down,
      reaching the terrain below. It continues into the next chunk without seams.
+   - In WIDE_FILL mode by a lake or river: with `cliffOverWater` on, the embankment stops in a
+     straight cliff at the shoreline and no slope hangs over the water. With it off, the slope
+     spreads over the water as before.
 3. **Bridges:** Bridges and their piers are unchanged in every mode unless `disableBridges` is on.
 4. **Chunk borders:** Fly along a road that crosses chunk borders while new chunks generate. There
    must be no height seams, and no seams where a removed bridge starts or ends.

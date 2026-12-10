@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.worldtraveler.rwslopes"
-version = "0.01"
+version = "0.02"
 
 base {
     archivesName = "better_roadweaver_slopes"
@@ -24,7 +24,7 @@ val roadweaverJar = providers.gradleProperty("roadweaverJar")
     .orElse("libs/roadweaver-neoforge-2.3.1-1.21.1.jar")
 
 neoForge {
-    version = "21.1.248"
+    version = "21.1.268"
 
     parchment {
         mappingsVersion = "2024.11.17"
@@ -54,6 +54,9 @@ dependencies {
     // only: at runtime it comes from inside RoadWeaver. Extract it from RoadWeaver's
     // META-INF/jars/ into libs/. Used by the "Path Fill Type" tab.
     compileOnly(files("libs/cloth-config-neoforge-15.0.130-neoforge.jar"))
+    // Integrated API, for the compatibility mixin on its beardifier helper. Compile only:
+    // the mixin is @Pseudo, so the mod runs without it. Dev runs load it from run/mods.
+    compileOnly(files("libs/integrated_api-neoforge-1.21.1-1.10.1.jar"))
     // On the runtime classpath too, so dev runs load RoadWeaver as a mod.
     runtimeOnly(files(roadweaverJar.get()))
     // Terralith (and its required library Lithostitched) for testing slopes on
@@ -64,6 +67,12 @@ dependencies {
     // under its concurrent chunk generation. Dev runs only, copied from mods/ too.
     runtimeOnly(files("libs/byepregen-1.21.1-1.1.3.4.jar"))
     runtimeOnly(files("libs/c2me-neoforge-mc1.21.1-0.4.0-alpha.0.124.jar"))
+    // Continents and William Wythers' Overhauled Overworld (plus its required library
+    // Cristel Lib), matching the instance's terrain shape, to check whether RoadWeaver's
+    // predicted ground heights match the generated terrain. Dev runs only, from mods/.
+    runtimeOnly(files("libs/Continents_26.2_v1.1.14.jar"))
+    runtimeOnly(files("libs/wwoo-neoforge-2.6.7.jar"))
+    runtimeOnly(files("libs/cristellib-neoforge-1.21.1-3.1.7.jar"))
     // RoadWeaver ships an org.lwjgl.opencl module that requires org.lwjgl, which the
     // dev dedicated server does not have. Dev runs only; nothing here goes in the jar.
     "additionalRuntimeClasspath"("org.lwjgl:lwjgl:3.3.3")

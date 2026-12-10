@@ -18,6 +18,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * every column of the chunk and hands it to the chunk's density stamp. The embankment
  * reaches past where RoadWeaver stamps anything, so chunks next to a road (and the roads
  * near them, see {@link RoadWorldgenPlanCacheMixin}) are included.
+ *
+ * <p>This first pass has no world to sample, so it keeps the slope everywhere. When the
+ * plan is compiled for worldgen, {@link RoadWorldgenPlanCacheMixin} works it out again
+ * with the natural ground, keeping the slope only where it lands.
  */
 @Mixin(value = RoadChunkPlanCompiler.class, remap = false)
 public abstract class RoadChunkPlanCompilerMixin {
@@ -35,7 +39,7 @@ public abstract class RoadChunkPlanCompilerMixin {
         }
         int[] topY = new int[256];
         int[] roadY = new int[256];
-        if (WideFill.compute(chunkPos, roads, stampBridges, cfg.fillMaxDepth(), topY, roadY)) {
+        if (WideFill.compute(chunkPos, roads, stampBridges, cfg.fillMaxDepth(), cfg.wideFillMaxSpread(), null, topY, roadY)) {
             ((FillStamp) (Object) plan.densityStamp()).rwslopes$setWideFill(topY, roadY);
         }
     }

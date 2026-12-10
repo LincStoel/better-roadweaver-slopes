@@ -16,5 +16,11 @@
 
   "config.better_roadweaver_slopes.fill": "Fill Below",
   "config.better_roadweaver_slopes.fillMaxDepth": "Max Fill Depth",
-  "config.better_roadweaver_slopes.fillMaxDepth.tooltip": "Deepest the ground under a road may be built, in blocks. The fill stops at the natural ground, so it doesn't fill caves under it. With Wide Fill, the embankment also spreads at most this far past the road's edge."
+  "config.better_roadweaver_slopes.fillMaxDepth.tooltip": "Deepest the ground under a road may be built, in blocks. The fill stops at the natural ground, so it doesn't fill caves under it. With Wide Fill, the slope goes one block out per block down, so it can't spread further than this either.",
+  "config.better_roadweaver_slopes.cliffOverWater": "Cliff Over Water",
+  "config.better_roadweaver_slopes.cliffOverWater.tooltip": "Wide Fill only. Don't spread the embankment's slope out over water or lava: it ends in a straight cliff at the shore instead of a shelf hanging over the water.",
+  "config.better_roadweaver_slopes.wideFillMaxSpread": "Max Slope Spread",
+  "config.better_roadweaver_slopes.wideFillMaxSpread.tooltip": "Wide Fill only. How far the embankment's slope may spread past the road's edge, in blocks. Beyond that it stops and the embankment's edge goes straight down to the ground instead (no deeper than Max Fill Depth). 0 gives straight walls like Fill Below.",
+  "config.better_roadweaver_slopes.cliffOverDrops": "Cliff Over Drops",
+  "config.better_roadweaver_slopes.cliffOverDrops.tooltip": "Wide Fill only. Only build the slope where it reaches the ground. Where the ground falls away too steeply (a road along a mountainside, over a ravine), that side of the road drops straight down at its edge instead. Off: the slope is built everywhere, and where it hangs over a drop its underside is rounded off."
 }

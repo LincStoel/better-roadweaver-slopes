@@ -72,6 +72,24 @@ public final class PathFillTab {
                         .setDefaultValue(Stored.DEFAULTS.fillMaxDepth())
                         .setTooltip(Component.translatable(KEY + "fillMaxDepth.tooltip"))
                         .setSaveConsumer(v -> pending.fillMaxDepth = v)
+                        .build(),
+                eb.startBooleanToggle(Component.translatable(KEY + "cliffOverWater"), stored.cliffOverWater())
+                        .setDefaultValue(Stored.DEFAULTS.cliffOverWater())
+                        .setTooltip(Component.translatable(KEY + "cliffOverWater.tooltip"))
+                        .setDisplayRequirement(Requirement.isValue(mode, Mode.WIDE_FILL))
+                        .setSaveConsumer(v -> pending.cliffOverWater = v)
+                        .build(),
+                eb.startIntSlider(Component.translatable(KEY + "wideFillMaxSpread"), stored.wideFillMaxSpread(), 0, 256)
+                        .setDefaultValue(Stored.DEFAULTS.wideFillMaxSpread())
+                        .setTooltip(Component.translatable(KEY + "wideFillMaxSpread.tooltip"))
+                        .setDisplayRequirement(Requirement.isValue(mode, Mode.WIDE_FILL))
+                        .setSaveConsumer(v -> pending.wideFillMaxSpread = v)
+                        .build(),
+                eb.startBooleanToggle(Component.translatable(KEY + "cliffOverDrops"), stored.cliffOverDrops())
+                        .setDefaultValue(Stored.DEFAULTS.cliffOverDrops())
+                        .setTooltip(Component.translatable(KEY + "cliffOverDrops.tooltip"))
+                        .setDisplayRequirement(Requirement.isValue(mode, Mode.WIDE_FILL))
+                        .setSaveConsumer(v -> pending.cliffOverDrops = v)
                         .build()));
     }
 
@@ -94,15 +112,21 @@ public final class PathFillTab {
         Mode mode;
         int fillMaxDepth;
         boolean disableBridges;
+        boolean cliffOverWater;
+        int wideFillMaxSpread;
+        boolean cliffOverDrops;
 
         Pending(Stored s) {
             mode = s.mode();
             fillMaxDepth = s.fillMaxDepth();
             disableBridges = s.disableBridges();
+            cliffOverWater = s.cliffOverWater();
+            wideFillMaxSpread = s.wideFillMaxSpread();
+            cliffOverDrops = s.cliffOverDrops();
         }
 
         Stored toStored() {
-            return new Stored(mode, fillMaxDepth, disableBridges);
+            return new Stored(mode, fillMaxDepth, disableBridges, cliffOverWater, wideFillMaxSpread, cliffOverDrops);
         }
     }
 }

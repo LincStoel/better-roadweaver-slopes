@@ -6,6 +6,7 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.worldtraveler.rwslopes.SlopeConfig;
 import com.worldtraveler.rwslopes.plan.FillStamp;
 import com.worldtraveler.rwslopes.plan.FillSurface;
+import com.worldtraveler.rwslopes.plan.WideFill;
 import java.util.Collection;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -23,10 +24,13 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
  * <ul>
  * <li>WIDE_FILL: RoadWeaver compiles a chunk's plan from the roads within 32 blocks of
  *     it ({@code QUERY_MARGIN_BLOCKS}). An embankment can spread up to
- *     {@code fillMaxDepth} blocks past a road's edge, so roads that far away are fetched
+ *     {@code min(fillMaxDepth, wideFillMaxSpread)} blocks past a road's edge, so roads that far away are fetched
  *     too. RoadWeaver's own stamp still only uses the segments that reach the chunk.</li>
  * <li>Both fill modes: when the chunk has anything to fill, its natural ground height
  *     is sampled, so the fill stops at the ground instead of filling caves under it.</li>
+ * <li>WIDE_FILL with {@code cliffOverDrops}: the embankment is worked out again with the natural ground around the
+ *     chunk (sampled as far out as the slope can reach), so each part of the slope is
+ *     kept only where it lands; elsewhere the road's edge drops straight down.</li>
  * </ul>
  */
 @Mixin(value = RoadWorldgenPlanCache.class, remap = false)
@@ -38,7 +42,7 @@ public abstract class RoadWorldgenPlanCacheMixin {
             return margin;
         }
         // Road half-widths are small; 16 covers any sane roadWidth.
-        return Math.max(margin, cfg.fillMaxDepth() + 16);
+        return Math.max(margin, Math.min(cfg.fillMaxDepth(), cfg.wideFillMaxSpread()) + 16);
     }
 
     @WrapOperation(
@@ -54,11 +58,25 @@ public abstract class RoadWorldgenPlanCacheMixin {
             return plan;
         }
         FillStamp stamp = (FillStamp) (Object) plan.densityStamp();
-        if (stamp.rwslopes$hasFill(cfg.wideFill())) {
-            int[] surface = FillSurface.sample(level, chunkPos);
-            if (surface != null) {
-                stamp.rwslopes$setSurface(surface);
+        if (!stamp.rwslopes$hasFill(cfg.wideFill())) {
+            return plan;
+        }
+        FillSurface.Area area = new FillSurface.Area(level);
+        if (cfg.wideFill() && cfg.cliffOverDrops()) {
+            // Again, now with the ground: the slope is kept only where it lands.
+            int[] topY = new int[256];
+            int[] roadY = new int[256];
+            if (WideFill.compute(chunkPos, roads, stampBridges, cfg.fillMaxDepth(), cfg.wideFillMaxSpread(),
+                    area, topY, roadY)) {
+                stamp.rwslopes$setWideFill(topY, roadY);
+            } else {
+                stamp.rwslopes$setWideFill(null, null);
+                return plan;
             }
+        }
+        FillSurface.Sample surface = area.chunk(chunkPos);
+        if (surface != null) {
+            stamp.rwslopes$setSurface(surface.groundY(), surface.wet());
         }
         return plan;
     }

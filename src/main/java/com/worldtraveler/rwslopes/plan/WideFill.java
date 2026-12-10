@@ -22,6 +22,18 @@ import net.shiroha233.roadweaver.core.model.RoadSegmentPlacement;
  * line is the same one RoadWeaver stamps (segment centre points, heights from the road's
  * target profile, bridges left out unless RoadWeaver stamps them too), so the embankment
  * meets the road RoadWeaver builds.
+ *
+ * <p>The slope spreads at most {@code maxSpread} blocks past the road's edge. Past that
+ * the column gets no embankment, so the last column of the slope is a straight wall down
+ * to the ground: width and depth are limited separately.
+ *
+ * <p>Given the natural ground, the slope is kept only where it lands. Looking outward from
+ * a column along the slope, it lands if the slope runs into the ground somewhere before
+ * the spread limit, or if the fill of its last column still reaches the ground within
+ * {@code maxDepth}. Where it does not (a road along a mountainside, the downhill side of
+ * a ridge), the column gets no slope and the embankment there is a straight wall under
+ * the road's edge, down to the ground or to {@code maxDepth}, instead of a slab hanging
+ * over the drop.
  */
 public final class WideFill {
     private WideFill() {
@@ -36,10 +48,15 @@ public final class WideFill {
      *
      * @param stampBridges whether RoadWeaver stamps bridge segments as ground (it does when
      *                     its bridges are turned off)
+     * @param maxSpread    blocks past the road's edge the slope may reach
+     * @param ground       the natural ground around the chunk, to keep the slope only where
+     *                     it lands; null keeps it everywhere
      * @return false if no column gets an embankment
      */
     public static boolean compute(ChunkPos chunk, Collection<RoadData> roads, boolean stampBridges,
-                                  int maxDepth, int[] topY, int[] roadY) {
+                                  int maxDepth, int maxSpread, FillSurface.Area ground,
+                                  int[] topY, int[] roadY) {
+        int lastK = Math.min(maxSpread, maxDepth - 1);
         Arrays.fill(topY, Integer.MIN_VALUE);
         Arrays.fill(roadY, Integer.MIN_VALUE);
         if (roads == null || roads.isEmpty()) {
@@ -62,7 +79,7 @@ public final class WideFill {
             boolean[] bridge = RoadChunkPlanCompilerAccessor.rwslopes$buildBridgeMask(segments, road.spans());
             List<Integer> targets = road.targetY();
             int halfWidth = Math.max(1, (road.width() + 1) / 2);
-            int reach = halfWidth + maxDepth;
+            int reach = halfWidth + Math.min(maxSpread, maxDepth);
             for (int i = 0; i < segments.size() - 1; i++) {
                 RoadSegmentPlacement a = segments.get(i);
                 RoadSegmentPlacement b = segments.get(i + 1);
@@ -109,15 +126,21 @@ public final class WideFill {
                     double dist = Math.sqrt(ox * ox + oz * oz);
                     // Blocks past the road's edge: one layer down per block out.
                     int k = (int) Math.max(0L, Math.round(dist - line.halfWidth));
-                    if (k >= maxDepth) {
+                    // Past the spread limit, or so deep the fill would stop above it anyway.
+                    if (k > maxSpread || k >= maxDepth) {
                         continue;
                     }
                     int y = (int) Math.round(line.y0 + t * (line.y1 - line.y0));
                     int top = y - k;
-                    if (top > bestTop) {
-                        bestTop = top;
-                        bestRoad = y;
+                    if (top <= bestTop) {
+                        continue;
                     }
+                    if (k > 0 && ground != null && !lands(ground, x - ox, z - oz, ox / dist, oz / dist,
+                            line.halfWidth, y, k, lastK, maxDepth)) {
+                        continue;
+                    }
+                    bestTop = top;
+                    bestRoad = y;
                 }
                 if (bestTop != Integer.MIN_VALUE) {
                     int column = lx | (lz << 4);
@@ -128,5 +151,30 @@ public final class WideFill {
             }
         }
         return any;
+    }
+
+    /**
+     * Whether the slope, followed outward from {@code fromK} blocks past the road's edge,
+     * lands: runs into the ground before {@code lastK}, or has its last column's fill
+     * reach the ground within {@code maxDepth}. Unknown ground counts as landing, so a
+     * failed sample keeps the plain embankment.
+     *
+     * @param px     the nearest point on the road's centre line
+     * @param ux     the unit direction outward from it
+     * @param roadY  the road's height there
+     */
+    private static boolean lands(FillSurface.Area ground, double px, double pz, double ux, double uz,
+                                 int halfWidth, int roadY, int fromK, int lastK, int maxDepth) {
+        for (int j = fromK; j <= lastK; j++) {
+            double r = halfWidth + j;
+            int g = ground.groundAt(Mth.floor(px + ux * r + 0.5), Mth.floor(pz + uz * r + 0.5));
+            if (g == Integer.MIN_VALUE || g >= roadY - j) {
+                return true;
+            }
+            if (j == lastK && g >= roadY - maxDepth) {
+                return true;
+            }
+        }
+        return false;
     }
 }

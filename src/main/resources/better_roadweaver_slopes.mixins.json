@@ -4,12 +4,15 @@
   "package": "com.worldtraveler.rwslopes.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "IntegratedApiBeardifierMixin",
+    "NoiseBasedChunkGeneratorMixin",
     "PathFeatureMixin",
     "RoadChunkPlanCompilerAccessor",
     "RoadChunkPlanCompilerMixin",
     "RoadDensityStampMixin",
     "RoadMixin",
-    "RoadWorldgenPlanCacheMixin"
+    "RoadWorldgenPlanCacheMixin",
+    "StructureManagerAccessor"
   ],
   "client": [
     "client.ConfigScreenFactoryMixin"

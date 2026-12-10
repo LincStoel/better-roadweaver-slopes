@@ -20,6 +20,9 @@ public final class SlopeConfig {
     private static final ModConfigSpec.EnumValue<Mode> MODE;
     private static final ModConfigSpec.IntValue FILL_MAX_DEPTH;
     private static final ModConfigSpec.BooleanValue DISABLE_BRIDGES;
+    private static final ModConfigSpec.BooleanValue CLIFF_OVER_WATER;
+    private static final ModConfigSpec.IntValue WIDE_FILL_MAX_SPREAD;
+    private static final ModConfigSpec.BooleanValue CLIFF_OVER_DROPS;
 
     /** Which one behaviour is active. Exactly one, so settings cannot contradict each other. */
     public enum Mode { NONE, FILL, WIDE_FILL }
@@ -29,14 +32,14 @@ public final class SlopeConfig {
         MODE = b
                 .comment("How roads meet slopes. Changes only affect roads planned after the next world load:",
                          "RoadWeaver caches its plans, and roads already placed are never rewritten.",
-                         "  NONE:   RoadWeaver's own generation, unchanged (default). RoadWeaver already shapes",
+                         "  NONE:   RoadWeaver's own generation, unchanged. RoadWeaver already shapes",
                          "          the terrain a few blocks under and above each road.",
                          "  FILL:   extend the terrain RoadWeaver builds under a road all the way down to the ground",
                          "          (and no further: this addon leaves caves under the ground alone).",
                          "  WIDE_FILL: like FILL, but each layer down is one block wider on each side, so the road",
                          "          sits on a sloped embankment (a trapezoid) instead of a straight-sided wall,",
-                         "          like Create's mechanical roller in Wide Fill mode.")
-                .defineEnum("mode", Mode.NONE);
+                         "          like Create's mechanical roller in Wide Fill mode (default).")
+                .defineEnum("mode", Mode.WIDE_FILL);
         DISABLE_BRIDGES = b
                 .comment("Build no bridges at all, whatever the mode. Where RoadWeaver would bridge water",
                          "(or mark it with buoys), the road stops at the shore and picks back up on the",
@@ -45,9 +48,27 @@ public final class SlopeConfig {
         b.push("fill");
         FILL_MAX_DEPTH = b
                 .comment("Deepest the fill under a road may go, in blocks. The natural ground stops it",
-                         "sooner, so this addon does not fill caves under the ground. In WIDE_FILL the embankment",
-                         "also spreads at most this far past the road's edge.")
-                .defineInRange("fillMaxDepth", 64, 1, 256);
+                         "sooner, so this addon does not fill caves under the ground. In WIDE_FILL the slope",
+                         "is one block out per block down, so it cannot spread further than this either.")
+                .defineInRange("fillMaxDepth", 32, 1, 256);
+        CLIFF_OVER_WATER = b
+                .comment("WIDE_FILL only. Where the embankment's slope would spread out over water (or lava),",
+                         "leave it out, so the embankment ends in a straight cliff at the shore instead of a",
+                         "sloped shelf hanging over the water. The ground directly under the road is still filled.")
+                .define("cliffOverWater", true);
+        WIDE_FILL_MAX_SPREAD = b
+                .comment("WIDE_FILL only. How far the embankment's slope may spread past the road's edge,",
+                         "in blocks. Where it would spread further, it stops and the embankment's edge",
+                         "goes straight down to the ground instead (still no deeper than fillMaxDepth).",
+                         "0 gives straight walls like FILL.")
+                .defineInRange("wideFillMaxSpread", 32, 0, 256);
+        CLIFF_OVER_DROPS = b
+                .comment("WIDE_FILL only. Keep the embankment's slope only where it reaches the ground: where",
+                         "the ground falls away too fast for the slope to meet it within fillMaxDepth (a road",
+                         "along a mountainside, over a ravine), that side of the road drops straight down at",
+                         "its edge instead. Off: the slope is built everywhere, and where it hangs over a drop",
+                         "its underside is rounded off instead of cut flat at fillMaxDepth.")
+                .define("cliffOverDrops", true);
         b.pop();
         SPEC = b.build();
     }
@@ -56,9 +77,12 @@ public final class SlopeConfig {
     public record Snapshot(
             Mode mode,
             int fillMaxDepth,
-            boolean disableBridges) {
+            boolean disableBridges,
+            boolean cliffOverWater,
+            int wideFillMaxSpread,
+            boolean cliffOverDrops) {
 
-        static final Snapshot ALL_OFF = new Snapshot(Mode.NONE, 64, false);
+        static final Snapshot ALL_OFF = new Snapshot(Mode.NONE, 64, false, false, 32, true);
 
         public boolean fillBelow() {
             return mode == Mode.FILL || mode == Mode.WIDE_FILL;
@@ -74,9 +98,12 @@ public final class SlopeConfig {
     public record Stored(
             Mode mode,
             int fillMaxDepth,
-            boolean disableBridges) {
+            boolean disableBridges,
+            boolean cliffOverWater,
+            int wideFillMaxSpread,
+            boolean cliffOverDrops) {
 
-        public static final Stored DEFAULTS = new Stored(Mode.NONE, 64, false);
+        public static final Stored DEFAULTS = new Stored(Mode.WIDE_FILL, 32, false, true, 32, true);
     }
 
     /** The file's current values, or the defaults if it is not loaded yet. */
@@ -87,7 +114,10 @@ public final class SlopeConfig {
         return new Stored(
                 MODE.get(),
                 FILL_MAX_DEPTH.get(),
-                DISABLE_BRIDGES.get());
+                DISABLE_BRIDGES.get(),
+                CLIFF_OVER_WATER.get(),
+                WIDE_FILL_MAX_SPREAD.get(),
+                CLIFF_OVER_DROPS.get());
     }
 
     /**
@@ -102,6 +132,9 @@ public final class SlopeConfig {
         MODE.set(s.mode());
         FILL_MAX_DEPTH.set(s.fillMaxDepth());
         DISABLE_BRIDGES.set(s.disableBridges());
+        CLIFF_OVER_WATER.set(s.cliffOverWater());
+        WIDE_FILL_MAX_SPREAD.set(s.wideFillMaxSpread());
+        CLIFF_OVER_DROPS.set(s.cliffOverDrops());
         SPEC.save();
         LOGGER.info("[{}] settings saved from the config screen: {}", RoadweaverSlopes.MOD_ID, s);
     }
@@ -125,7 +158,10 @@ public final class SlopeConfig {
         Snapshot s = new Snapshot(
                 MODE.get(),
                 FILL_MAX_DEPTH.get(),
-                DISABLE_BRIDGES.get());
+                DISABLE_BRIDGES.get(),
+                CLIFF_OVER_WATER.get(),
+                WIDE_FILL_MAX_SPREAD.get(),
+                CLIFF_OVER_DROPS.get());
         current = s;
         LOGGER.info("[{}] settings for this world: {}", RoadweaverSlopes.MOD_ID, s);
     }
