@@ -23,6 +23,8 @@ public final class SlopeConfig {
     private static final ModConfigSpec.BooleanValue CLIFF_OVER_WATER;
     private static final ModConfigSpec.IntValue WIDE_FILL_MAX_SPREAD;
     private static final ModConfigSpec.BooleanValue CLIFF_OVER_DROPS;
+    private static final ModConfigSpec.BooleanValue CLIFF_GRADIENT;
+    private static final ModConfigSpec.BooleanValue INTEGRATED_API_COMPAT;
 
     /** Which one behaviour is active. Exactly one, so settings cannot contradict each other. */
     public enum Mode { NONE, FILL, WIDE_FILL }
@@ -45,6 +47,12 @@ public final class SlopeConfig {
                          "(or mark it with buoys), the road stops at the shore and picks back up on the",
                          "far side: no deck, piers, buoys or road over the water.")
                 .define("disableBridges", false);
+        INTEGRATED_API_COMPAT = b
+                .comment("Integrated API compatibility. Integrated API replaces the terrain shaping hook RoadWeaver",
+                         "uses, so with it installed roads get no cut or fill at all (and nothing for FILL or",
+                         "WIDE_FILL to work on). On: put RoadWeaver's road shaping back. Does nothing without",
+                         "Integrated API. Turn off only to rule this addon out when looking into a problem.")
+                .define("integratedApiCompat", true);
         b.push("fill");
         FILL_MAX_DEPTH = b
                 .comment("Deepest the fill under a road may go, in blocks. The natural ground stops it",
@@ -61,7 +69,7 @@ public final class SlopeConfig {
                          "in blocks. Where it would spread further, it stops and the embankment's edge",
                          "goes straight down to the ground instead (still no deeper than fillMaxDepth).",
                          "0 gives straight walls like FILL.")
-                .defineInRange("wideFillMaxSpread", 32, 0, 256);
+                .defineInRange("wideFillMaxSpread", 16, 0, 256);
         CLIFF_OVER_DROPS = b
                 .comment("WIDE_FILL only. Keep the embankment's slope only where it reaches the ground: where",
                          "the ground falls away too fast for the slope to meet it within fillMaxDepth (a road",
@@ -69,6 +77,13 @@ public final class SlopeConfig {
                          "its edge instead. Off: the slope is built everywhere, and where it hangs over a drop",
                          "its underside is rounded off instead of cut flat at fillMaxDepth.")
                 .define("cliffOverDrops", true);
+        CLIFF_GRADIENT = b
+                .comment("WIDE_FILL only. Where cliffOverWater or cliffOverDrops would cut the slope off in a",
+                         "straight cliff, steepen it instead: follow the ground out to the furthest dry ground",
+                         "(cliffOverWater) within fillMaxDepth of the road (cliffOverDrops), up to",
+                         "wideFillMaxSpread, and slope straight down to it. A smooth, steeper ramp instead of a",
+                         "hard cutoff. Where there is no such ground at all, the cliff stays.")
+                .define("cliffGradient", true);
         b.pop();
         SPEC = b.build();
     }
@@ -80,9 +95,11 @@ public final class SlopeConfig {
             boolean disableBridges,
             boolean cliffOverWater,
             int wideFillMaxSpread,
-            boolean cliffOverDrops) {
+            boolean cliffOverDrops,
+            boolean cliffGradient,
+            boolean integratedApiCompat) {
 
-        static final Snapshot ALL_OFF = new Snapshot(Mode.NONE, 64, false, false, 32, true);
+        static final Snapshot ALL_OFF = new Snapshot(Mode.NONE, 64, false, false, 32, true, false, true);
 
         public boolean fillBelow() {
             return mode == Mode.FILL || mode == Mode.WIDE_FILL;
@@ -91,6 +108,11 @@ public final class SlopeConfig {
         /** The fill spreads one block sideways per block down (a 45-degree embankment). */
         public boolean wideFill() {
             return mode == Mode.WIDE_FILL;
+        }
+
+        /** Steepen the slope over water instead of cutting it (needs the ground while planning). */
+        public boolean gradientOverWater() {
+            return cliffGradient && cliffOverWater;
         }
     }
 
@@ -101,9 +123,11 @@ public final class SlopeConfig {
             boolean disableBridges,
             boolean cliffOverWater,
             int wideFillMaxSpread,
-            boolean cliffOverDrops) {
+            boolean cliffOverDrops,
+            boolean cliffGradient,
+            boolean integratedApiCompat) {
 
-        public static final Stored DEFAULTS = new Stored(Mode.WIDE_FILL, 32, false, true, 32, true);
+        public static final Stored DEFAULTS = new Stored(Mode.WIDE_FILL, 32, false, true, 16, true, true, true);
     }
 
     /** The file's current values, or the defaults if it is not loaded yet. */
@@ -117,7 +141,9 @@ public final class SlopeConfig {
                 DISABLE_BRIDGES.get(),
                 CLIFF_OVER_WATER.get(),
                 WIDE_FILL_MAX_SPREAD.get(),
-                CLIFF_OVER_DROPS.get());
+                CLIFF_OVER_DROPS.get(),
+                CLIFF_GRADIENT.get(),
+                INTEGRATED_API_COMPAT.get());
     }
 
     /**
@@ -135,6 +161,8 @@ public final class SlopeConfig {
         CLIFF_OVER_WATER.set(s.cliffOverWater());
         WIDE_FILL_MAX_SPREAD.set(s.wideFillMaxSpread());
         CLIFF_OVER_DROPS.set(s.cliffOverDrops());
+        CLIFF_GRADIENT.set(s.cliffGradient());
+        INTEGRATED_API_COMPAT.set(s.integratedApiCompat());
         SPEC.save();
         LOGGER.info("[{}] settings saved from the config screen: {}", RoadweaverSlopes.MOD_ID, s);
     }
@@ -161,7 +189,9 @@ public final class SlopeConfig {
                 DISABLE_BRIDGES.get(),
                 CLIFF_OVER_WATER.get(),
                 WIDE_FILL_MAX_SPREAD.get(),
-                CLIFF_OVER_DROPS.get());
+                CLIFF_OVER_DROPS.get(),
+                CLIFF_GRADIENT.get(),
+                INTEGRATED_API_COMPAT.get());
         current = s;
         LOGGER.info("[{}] settings for this world: {}", RoadweaverSlopes.MOD_ID, s);
     }

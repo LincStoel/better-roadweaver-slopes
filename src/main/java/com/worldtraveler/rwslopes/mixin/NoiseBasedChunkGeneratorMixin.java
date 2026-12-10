@@ -1,5 +1,6 @@
 package com.worldtraveler.rwslopes.mixin;
 
+import com.worldtraveler.rwslopes.SlopeConfig;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.logging.LogUtils;
@@ -36,7 +37,7 @@ import org.slf4j.Logger;
  * {@code forStructuresInChunk} has finished. If the beardifier that comes out has no road
  * plan, it fetches one the same way RoadWeaver does (overworld only, from
  * {@link RoadWorldgenPlanCache}) and attaches it. When nothing interferes, RoadWeaver's
- * plan is already there and this does nothing.
+ * plan is already there and this does nothing. Off when {@code integratedApiCompat} is off.
  */
 @Mixin(NoiseBasedChunkGenerator.class)
 public abstract class NoiseBasedChunkGeneratorMixin {
@@ -51,6 +52,9 @@ public abstract class NoiseBasedChunkGeneratorMixin {
                     target = "Lnet/minecraft/world/level/levelgen/Beardifier;forStructuresInChunk(Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/ChunkPos;)Lnet/minecraft/world/level/levelgen/Beardifier;"))
     private Beardifier rwslopes$restoreRoadPlan(Beardifier beardifier, @Local(argsOnly = true) ChunkAccess chunk,
                                                @Local(argsOnly = true) StructureManager structureManager) {
+        if (!SlopeConfig.current().integratedApiCompat()) {
+            return beardifier;
+        }
         try {
             RoadBeardifierAccess access = (RoadBeardifierAccess) beardifier;
             if (access.roadweaver$getRoadChunkPlan() != null) {

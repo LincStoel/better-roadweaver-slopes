@@ -30,7 +30,9 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
  *     is sampled, so the fill stops at the ground instead of filling caves under it.</li>
  * <li>WIDE_FILL with {@code cliffOverDrops}: the embankment is worked out again with the natural ground around the
  *     chunk (sampled as far out as the slope can reach), so each part of the slope is
- *     kept only where it lands; elsewhere the road's edge drops straight down.</li>
+ *     kept only where it lands; elsewhere the road's edge drops straight down. With
+ *     {@code cliffGradient} (and for it, {@code cliffOverWater} too) the slope is instead
+ *     steepened to meet the furthest usable ground.</li>
  * </ul>
  */
 @Mixin(value = RoadWorldgenPlanCache.class, remap = false)
@@ -62,12 +64,12 @@ public abstract class RoadWorldgenPlanCacheMixin {
             return plan;
         }
         FillSurface.Area area = new FillSurface.Area(level);
-        if (cfg.wideFill() && cfg.cliffOverDrops()) {
-            // Again, now with the ground: the slope is kept only where it lands.
+        if (cfg.wideFill() && (cfg.cliffOverDrops() || cfg.gradientOverWater())) {
+            // Again, now with the ground: the slope is kept only where it lands (or steepened to land).
             int[] topY = new int[256];
             int[] roadY = new int[256];
             if (WideFill.compute(chunkPos, roads, stampBridges, cfg.fillMaxDepth(), cfg.wideFillMaxSpread(),
-                    area, topY, roadY)) {
+                    area, cfg.cliffOverDrops(), cfg.gradientOverWater(), cfg.cliffGradient(), topY, roadY)) {
                 stamp.rwslopes$setWideFill(topY, roadY);
             } else {
                 stamp.rwslopes$setWideFill(null, null);

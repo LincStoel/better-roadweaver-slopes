@@ -93,6 +93,12 @@ public final class FillSurface {
             return s == null ? Integer.MIN_VALUE : s.groundY()[(x & 15) | ((z & 15) << 4)];
         }
 
+        /** True if fluid sits on the ground at x, z; false if unknown. */
+        public boolean wetAt(int x, int z) {
+            Sample s = chunk(new ChunkPos(x >> 4, z >> 4));
+            return s != null && s.wet()[(x & 15) | ((z & 15) << 4)];
+        }
+
         private static final Sample FAILED = new Sample(new int[0], new boolean[0]);
     }
 

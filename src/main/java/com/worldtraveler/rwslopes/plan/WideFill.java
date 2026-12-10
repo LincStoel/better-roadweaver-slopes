@@ -34,6 +34,15 @@ import net.shiroha233.roadweaver.core.model.RoadSegmentPlacement;
  * a ridge), the column gets no slope and the embankment there is a straight wall under
  * the road's edge, down to the ground or to {@code maxDepth}, instead of a slab hanging
  * over the drop.
+ *
+ * <p>With {@code gradient}, a column the slope above would leave out (over water with
+ * {@code avoidWater}, or not landing with {@code landOnDrops}) is not cut off. The ray from
+ * the road is followed out to the furthest column {@code J} (within the spread limit) up to
+ * which every column is usable ground: dry, and with {@code landOnDrops} no deeper than
+ * {@code maxDepth} below the road. The slope there is the straight line from the road's
+ * edge down to that ground, {@code (roadY - ground(J)) / J} blocks down per block out
+ * (never shallower than 1), so a steep drop or a shore gets a steeper ramp instead of a
+ * hard cliff. Columns past {@code J} still get nothing.
  */
 public final class WideFill {
     private WideFill() {
@@ -51,10 +60,15 @@ public final class WideFill {
      * @param maxSpread    blocks past the road's edge the slope may reach
      * @param ground       the natural ground around the chunk, to keep the slope only where
      *                     it lands; null keeps it everywhere
+     * @param landOnDrops  keep the slope only where it lands ({@code cliffOverDrops})
+     * @param avoidWater   no slope over water or lava ({@code cliffOverWater})
+     * @param gradient     steepen the slope to meet the furthest usable ground instead of
+     *                     leaving it out ({@code cliffGradient})
      * @return false if no column gets an embankment
      */
     public static boolean compute(ChunkPos chunk, Collection<RoadData> roads, boolean stampBridges,
                                   int maxDepth, int maxSpread, FillSurface.Area ground,
+                                  boolean landOnDrops, boolean avoidWater, boolean gradient,
                                   int[] topY, int[] roadY) {
         int lastK = Math.min(maxSpread, maxDepth - 1);
         Arrays.fill(topY, Integer.MIN_VALUE);
@@ -133,11 +147,27 @@ public final class WideFill {
                     int y = (int) Math.round(line.y0 + t * (line.y1 - line.y0));
                     int top = y - k;
                     if (top <= bestTop) {
+                        // A steepened slope is never higher than the plain one either.
                         continue;
                     }
-                    if (k > 0 && ground != null && !lands(ground, x - ox, z - oz, ox / dist, oz / dist,
-                            line.halfWidth, y, k, lastK, maxDepth)) {
-                        continue;
+                    if (k > 0 && ground != null) {
+                        double px = x - ox;
+                        double pz = z - oz;
+                        double ux = ox / dist;
+                        double uz = oz / dist;
+                        boolean plain = (!landOnDrops
+                                || lands(ground, px, pz, ux, uz, line.halfWidth, y, k, lastK, maxDepth))
+                                && (!avoidWater || !wetAt(ground, px, pz, ux, uz, line.halfWidth, k));
+                        if (!plain) {
+                            if (!gradient) {
+                                continue;
+                            }
+                            top = steepenedTop(ground, px, pz, ux, uz, line.halfWidth, y, k, maxSpread, maxDepth,
+                                    landOnDrops, avoidWater);
+                            if (top <= bestTop) {
+                                continue;
+                            }
+                        }
                     }
                     bestTop = top;
                     bestRoad = y;
@@ -151,6 +181,46 @@ public final class WideFill {
             }
         }
         return any;
+    }
+
+    /** Whether the column {@code j} blocks past the road's edge, along the ray, has fluid on its ground. */
+    private static boolean wetAt(FillSurface.Area ground, double px, double pz, double ux, double uz,
+                                 int halfWidth, int j) {
+        double r = halfWidth + j;
+        return ground.wetAt(Mth.floor(px + ux * r + 0.5), Mth.floor(pz + uz * r + 0.5));
+    }
+
+    /**
+     * The top of the steepened slope at {@code k} blocks past the road's edge, or
+     * {@link Integer#MIN_VALUE} if {@code k} lies past the furthest usable ground. Usable
+     * ground: known, dry with {@code avoidWater}, and no deeper than {@code maxDepth} below
+     * the road with {@code landOnDrops}; the ray stops at the first column that is not.
+     * The slope is the straight line from the road's edge down to the ground at the
+     * furthest usable column, and never shallower than one block down per block out.
+     */
+    private static int steepenedTop(FillSurface.Area ground, double px, double pz, double ux, double uz,
+                                    int halfWidth, int roadY, int k, int maxSpread, int maxDepth,
+                                    boolean landOnDrops, boolean avoidWater) {
+        int furthest = 0;
+        int furthestGround = roadY;
+        for (int j = 1; j <= maxSpread; j++) {
+            double r = halfWidth + j;
+            int gx = Mth.floor(px + ux * r + 0.5);
+            int gz = Mth.floor(pz + uz * r + 0.5);
+            int g = ground.groundAt(gx, gz);
+            if (g == Integer.MIN_VALUE
+                    || (avoidWater && ground.wetAt(gx, gz))
+                    || (landOnDrops && g < roadY - maxDepth)) {
+                break;
+            }
+            furthest = j;
+            furthestGround = g;
+        }
+        if (k > furthest) {
+            return Integer.MIN_VALUE;
+        }
+        double perBlock = Math.max(1.0, (roadY - furthestGround) / (double) furthest);
+        return roadY - (int) Math.round(k * perBlock);
     }
 
     /**

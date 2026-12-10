@@ -13,6 +13,8 @@
 
   "config.better_roadweaver_slopes.disableBridges": "Disable Bridges",
   "config.better_roadweaver_slopes.disableBridges.tooltip": "Build no bridges or buoys. Roads stop at the shore and pick back up on the far side. Works with any Slope Fix.",
+  "config.better_roadweaver_slopes.integratedApiCompat": "Integrated API Compatibility",
+  "config.better_roadweaver_slopes.integratedApiCompat.tooltip": "Integrated API stops RoadWeaver from shaping the terrain around roads, so roads get no cut or fill. On: put that back. Does nothing without Integrated API.",
 
   "config.better_roadweaver_slopes.fill": "Fill Below",
   "config.better_roadweaver_slopes.fillMaxDepth": "Max Fill Depth",
@@ -22,5 +24,7 @@
   "config.better_roadweaver_slopes.wideFillMaxSpread": "Max Slope Spread",
   "config.better_roadweaver_slopes.wideFillMaxSpread.tooltip": "Wide Fill only. How far the embankment's slope may spread past the road's edge, in blocks. Beyond that it stops and the embankment's edge goes straight down to the ground instead (no deeper than Max Fill Depth). 0 gives straight walls like Fill Below.",
   "config.better_roadweaver_slopes.cliffOverDrops": "Cliff Over Drops",
-  "config.better_roadweaver_slopes.cliffOverDrops.tooltip": "Wide Fill only. Only build the slope where it reaches the ground. Where the ground falls away too steeply (a road along a mountainside, over a ravine), that side of the road drops straight down at its edge instead. Off: the slope is built everywhere, and where it hangs over a drop its underside is rounded off."
+  "config.better_roadweaver_slopes.cliffOverDrops.tooltip": "Wide Fill only. Only build the slope where it reaches the ground. Where the ground falls away too steeply (a road along a mountainside, over a ravine), that side of the road drops straight down at its edge instead. Off: the slope is built everywhere, and where it hangs over a drop its underside is rounded off.",
+  "config.better_roadweaver_slopes.cliffGradient": "Cliff Gradient",
+  "config.better_roadweaver_slopes.cliffGradient.tooltip": "Wide Fill only. Where Cliff Over Water or Cliff Over Drops would end the slope in a straight cliff, make it steeper instead: it runs straight down to the furthest dry ground within Max Fill Depth of the road (up to Max Slope Spread), for a smooth ramp instead of a hard cutoff."
 }

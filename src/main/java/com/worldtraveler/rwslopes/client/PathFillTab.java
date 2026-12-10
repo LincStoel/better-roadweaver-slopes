@@ -67,6 +67,12 @@ public final class PathFillTab {
                 .setSaveConsumer(v -> pending.disableBridges = v)
                 .build());
 
+        tab.addEntry(eb.startBooleanToggle(Component.translatable(KEY + "integratedApiCompat"), stored.integratedApiCompat())
+                .setDefaultValue(Stored.DEFAULTS.integratedApiCompat())
+                .setTooltip(Component.translatable(KEY + "integratedApiCompat.tooltip"))
+                .setSaveConsumer(v -> pending.integratedApiCompat = v)
+                .build());
+
         tab.addEntry(section(eb, "fill", Requirement.isValue(mode, Mode.FILL, Mode.WIDE_FILL),
                 eb.startIntSlider(Component.translatable(KEY + "fillMaxDepth"), stored.fillMaxDepth(), 1, 256)
                         .setDefaultValue(Stored.DEFAULTS.fillMaxDepth())
@@ -90,6 +96,12 @@ public final class PathFillTab {
                         .setTooltip(Component.translatable(KEY + "cliffOverDrops.tooltip"))
                         .setDisplayRequirement(Requirement.isValue(mode, Mode.WIDE_FILL))
                         .setSaveConsumer(v -> pending.cliffOverDrops = v)
+                        .build(),
+                eb.startBooleanToggle(Component.translatable(KEY + "cliffGradient"), stored.cliffGradient())
+                        .setDefaultValue(Stored.DEFAULTS.cliffGradient())
+                        .setTooltip(Component.translatable(KEY + "cliffGradient.tooltip"))
+                        .setDisplayRequirement(Requirement.isValue(mode, Mode.WIDE_FILL))
+                        .setSaveConsumer(v -> pending.cliffGradient = v)
                         .build()));
     }
 
@@ -115,6 +127,8 @@ public final class PathFillTab {
         boolean cliffOverWater;
         int wideFillMaxSpread;
         boolean cliffOverDrops;
+        boolean cliffGradient;
+        boolean integratedApiCompat;
 
         Pending(Stored s) {
             mode = s.mode();
@@ -123,10 +137,13 @@ public final class PathFillTab {
             cliffOverWater = s.cliffOverWater();
             wideFillMaxSpread = s.wideFillMaxSpread();
             cliffOverDrops = s.cliffOverDrops();
+            cliffGradient = s.cliffGradient();
+            integratedApiCompat = s.integratedApiCompat();
         }
 
         Stored toStored() {
-            return new Stored(mode, fillMaxDepth, disableBridges, cliffOverWater, wideFillMaxSpread, cliffOverDrops);
+            return new Stored(mode, fillMaxDepth, disableBridges, cliffOverWater, wideFillMaxSpread, cliffOverDrops, cliffGradient,
+                    integratedApiCompat);
         }
     }
 }

@@ -95,7 +95,7 @@ fill is as wide as the road, and every layer further down is one block wider on 
   rounded distance in blocks past that segment's edge (`halfWidth = max(1, (width + 1) / 2)`, as
   RoadWeaver computes it). Every Y below `top`, and no more than `fillMaxDepth` below that road, is
   filled at full strength (1.5). So `fillMaxDepth` also caps how far the embankment spreads.
-- **Spread limit** (`fill.wideFillMaxSpread`, default 32, added 2026-12-10). Columns with
+- **Spread limit** (`fill.wideFillMaxSpread`, default 16, added 2026-12-10). Columns with
   `k > wideFillMaxSpread` get no embankment, so the slope stops there and its last column is a
   straight wall down to the ground (or to `fillMaxDepth`). Width and depth are limited separately: with
   depth 64 and spread 16, the slope runs 16 blocks out and then drops straight down. 0 gives FILL's
@@ -139,6 +139,18 @@ fill is as wide as the road, and every layer further down is one block wider on 
   embankment ends in a straight cliff at the shore instead of spreading out over the water and,
   where `fillMaxDepth` stops it above the water, leaving a shelf hanging over it. Columns right under
   the road (`top == roadY`) are still filled. If the ground could not be sampled, nothing is wet.
+- **Cliff gradient** (`fill.cliffGradient`, default true, added 2026-12-10). Where `cliffOverDrops`
+  (the slope does not land) or `cliffOverWater` (the column is wet) would leave a column of the slope
+  out, it is steepened instead. Along the column's ray from the nearest road point, `j = 1 ..
+  wideFillMaxSpread` is followed until the first column that is not usable ground: unknown, wet (with
+  `cliffOverWater`), or deeper than `roadY - fillMaxDepth` (with `cliffOverDrops`). The last usable
+  column is `J`. The slope there is the straight line from the road's edge to that ground:
+  `top = roadY - round(k * max(1, (roadY - ground(J)) / J))` for `k <= J`; columns past `J` (and rays
+  with no usable column) still get nothing, so the cliff stays only where there is no ground to
+  slope down to. Stopping at the first unusable column, not the literal furthest one, keeps the slope
+  from bridging a lake or ravine to the far side. Columns where the plain 45° slope is kept are
+  unchanged. Done in `WideFill.steepenedTop`; with gradient over water, `RoadWorldgenPlanCacheMixin`
+  recomputes the embankment with the ground even if `cliffOverDrops` is off.
 
 ### Stopping at the ground (FILL and WIDE_FILL) — `RoadWorldgenPlanCacheMixin`
 
@@ -168,7 +180,7 @@ block were never cut. The stretch itself was not traced before the mode was drop
 Planning roads at the natural ground height (the old ADHERE mode) was dropped as an option.
 The old paving-time version is in `dev/backups/src-before-redesign-2026-12-09/`.
 
-### Integrated API compatibility — `NoiseBasedChunkGeneratorMixin` (always on)
+### Integrated API compatibility — `NoiseBasedChunkGeneratorMixin` (`integratedApiCompat`, default true)
 
 Added 2026-12-10. Integrated API (required by Integrated Villages and Integrated Stronghold) hooks
 `Beardifier.forStructuresInChunk` at RETURN, the same point RoadWeaver uses to attach the chunk's
@@ -186,6 +198,9 @@ only the first runs: Integrated API's (priority 100). `IntegratedApiBeardifierMi
 Integrated API's `EnhancedBeardifierHelper.computeDensity`, which only that hook calls) adds
 `RoadDensityStamp.density` to its result, as RoadWeaver's `addRoadDensity` would. It runs only when
 Integrated API's hook won, so the road is never added twice.
+
+Both mixins check `integratedApiCompat` from the world-load snapshot and do nothing when it is off.
+The mixins still apply either way; the option only gates their bodies.
 
 Ruled out on the way: Terralith's `final_density` adds the beardifier a second time inside
 `interpolated`, which smears road shaping a little. Dev World 20 (Default + Terralith, WIDE_FILL) shows
@@ -219,10 +234,12 @@ RoadWeaver's config screen. Read at world load. Changes affect only newly planne
 |---|---|---|
 | `mode` | `NONE` / `FILL` / `WIDE_FILL` | `WIDE_FILL` |
 | `disableBridges` | boolean | false |
+| `integratedApiCompat` | boolean | true |
 | `fill.fillMaxDepth` | int, 1..256 | 32 |
 | `fill.cliffOverWater` | boolean (WIDE_FILL only) | true |
-| `fill.wideFillMaxSpread` | int, 0..256 (WIDE_FILL only) | 32 |
+| `fill.wideFillMaxSpread` | int, 0..256 (WIDE_FILL only) | 16 |
 | `fill.cliffOverDrops` | boolean (WIDE_FILL only) | true |
+| `fill.cliffGradient` | boolean (WIDE_FILL only) | true |
 
 ## 5. Testing
 
@@ -241,6 +258,9 @@ rewritten.
    - In WIDE_FILL mode by a lake or river: with `cliffOverWater` on, the embankment stops in a
      straight cliff at the shoreline and no slope hangs over the water. With it off, the slope
      spreads over the water as before.
+   - In WIDE_FILL mode with `cliffGradient` on, at a shore and on a mountainside road: the slope gets
+     steeper and runs down to the last dry ground (shore) or the furthest ground within
+     `fillMaxDepth` (drop), with no straight cliff at the road's edge where such ground exists.
 3. **Bridges:** Bridges and their piers are unchanged in every mode unless `disableBridges` is on.
 4. **Chunk borders:** Fly along a road that crosses chunk borders while new chunks generate. There
    must be no height seams, and no seams where a removed bridge starts or ends.

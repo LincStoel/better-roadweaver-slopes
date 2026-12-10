@@ -5,10 +5,11 @@ On a slope, RoadWeaver leaves a thin shelf of road hanging over the air. This mo
 
 ## Features
 
-- **Wide Fill** (default): fills the ground as a sloped embankment that gets one block wider on each side per block down, like Create's mechanical roller. By default the slope is not spread out over water: the embankment ends in a straight cliff at the shore (**Cliff Over Water**). **Max Slope Spread** limits how far the slope reaches sideways, separately from how deep the fill goes. Past that, the embankment drops straight down. By default, where the slope could not reach the ground at all (a road along a mountainside, over a ravine), that side of the road drops straight down at its edge instead of leaving a slab hanging over the drop (**Cliff Over Drops**). With it off, the slope is built anyway and its underside is rounded off where it hangs.
+- **Wide Fill** (default): fills the ground as a sloped embankment that gets one block wider on each side per block down, like Create's mechanical roller. By default the slope is not spread out over water: the embankment ends in a straight cliff at the shore (**Cliff Over Water**). **Max Slope Spread** limits how far the slope reaches sideways, separately from how deep the fill goes. Past that, the embankment drops straight down. By default, where the slope could not reach the ground at all (a road along a mountainside, over a ravine), that side of the road drops straight down at its edge instead of leaving a slab hanging over the drop (**Cliff Over Drops**). With it off, the slope is built anyway and its underside is rounded off where it hangs. **Cliff Gradient** (on by default) replaces those cliffs with a steeper slope that runs down to the furthest dry ground it can reach within the spread, for a smooth ramp instead of a hard cutoff.
 - **Fill Below**: fills the ground straight down from the road to the terrain below.
 - Both fill modes stop at the natural ground, so they don't fill caves.
-- **Disable Bridges**: optionally build no bridges. Roads stop at the shore and continue on the far side.
+- **Disable Bridges** (off by default): optionally build no bridges. Roads stop at the shore and continue on the far side.
+- **Integrated API Compatibility** (on by default): with Integrated API installed, RoadWeaver roads lose their terrain shaping. This puts it back.
 
 ## Requirements
 

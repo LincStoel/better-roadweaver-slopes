@@ -39,7 +39,8 @@ public abstract class RoadChunkPlanCompilerMixin {
         }
         int[] topY = new int[256];
         int[] roadY = new int[256];
-        if (WideFill.compute(chunkPos, roads, stampBridges, cfg.fillMaxDepth(), cfg.wideFillMaxSpread(), null, topY, roadY)) {
+        if (WideFill.compute(chunkPos, roads, stampBridges, cfg.fillMaxDepth(), cfg.wideFillMaxSpread(), null,
+                false, false, false, topY, roadY)) {
             ((FillStamp) (Object) plan.densityStamp()).rwslopes$setWideFill(topY, roadY);
         }
     }

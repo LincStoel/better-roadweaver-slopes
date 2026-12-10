@@ -1,5 +1,6 @@
 package com.worldtraveler.rwslopes.mixin;
 
+import com.worldtraveler.rwslopes.SlopeConfig;
 import com.craisinlord.integrated_api.world.terrainadaptation.beardifier.EnhancedBeardifierData;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.shiroha233.roadweaver.beardifier.RoadBeardifierAccess;
@@ -26,6 +27,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * is never counted twice. The body matches RoadWeaver's own {@code addRoadDensity}, so
  * FILL and WIDE_FILL (which hook {@code RoadDensityStamp.density}) apply as usual.
  *
+ * <p>Off when {@code integratedApiCompat} is off.
+ *
  * <p>{@link Pseudo}: without Integrated API the target is missing and this is skipped.
  */
 @Pseudo
@@ -34,6 +37,9 @@ public abstract class IntegratedApiBeardifierMixin {
     @Inject(method = "computeDensity", at = @At("RETURN"), cancellable = true, require = 0)
     private static void rwslopes$addRoadDensity(DensityFunction.FunctionContext context, double base,
                                                 EnhancedBeardifierData data, CallbackInfoReturnable<Double> cir) {
+        if (!SlopeConfig.current().integratedApiCompat()) {
+            return;
+        }
         if (!(data instanceof RoadBeardifierAccess access)) {
             return;
         }
